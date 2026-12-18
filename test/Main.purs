@@ -794,6 +794,14 @@ spec = before setupConn do
       result <- SQLite.querySimple (SQLite.SQL "SELECT * FROM users") conn
       Array.length result.columnTypes `shouldEqual` Array.length result.columns
 
+    it "keeps a column named length, which a libSQL row hides" \conn -> do
+      SQLite.executeSimple (SQLite.SQL "CREATE TABLE notes (pitch TEXT, length INTEGER)") conn # void
+      SQLite.executeSimple (SQLite.SQL "INSERT INTO notes VALUES ('C4', 8)") conn # void
+      result <- SQLite.querySimple (SQLite.SQL "SELECT * FROM notes") conn
+      unsafeStringify result.rows `shouldEqual` """[{"pitch":"C4","length":8}]"""
+      one <- SQLite.queryOne (SQLite.SQL "SELECT * FROM notes") [] conn
+      map unsafeStringify one `shouldEqual` Just """{"pitch":"C4","length":8}"""
+
     it "batch inserts atomically" \conn -> do
       SQLite.executeSimple (SQLite.SQL (createTableDDL @UsersTable)) conn # void
       results <- SQLite.batch SQLite.Write

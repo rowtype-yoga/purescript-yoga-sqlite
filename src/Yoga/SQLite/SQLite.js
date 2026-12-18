@@ -1,5 +1,9 @@
 import { createClient } from "@libsql/client";
 
+// A libSQL row is array-like: its own `length` and index keys hide a column named `length`, and spreading it
+// drops them. Build the row from the result's columns instead.
+const rowsOf = (result) => result.rows.map((row) => Object.fromEntries(result.columns.map((column, i) => [column, row[i]])));
+
 // Create client connection
 export const createClientImpl = (config) => {
   return createClient(config);
@@ -16,7 +20,7 @@ export const protocolImpl = (client) => client.protocol;
 export const queryImpl = async (client, sql, args) => {
   const result = await client.execute({ sql, args });
   return {
-    rows: result.rows.map(row => ({ ...row })),
+    rows: rowsOf(result),
     columns: result.columns,
     columnTypes: result.columnTypes ?? [],
     rowsAffected: result.rowsAffected,
@@ -28,7 +32,7 @@ export const queryImpl = async (client, sql, args) => {
 export const queryOneImpl = async (client, sql, args) => {
   const result = await client.execute({ sql, args });
   if (result.rows.length === 0) return null;
-  return { ...result.rows[0] };
+  return rowsOf(result)[0];
 };
 
 // Execute statement, return rows affected count
@@ -41,7 +45,7 @@ export const executeImpl = async (client, sql, args) => {
 export const querySimpleImpl = async (client, sql) => {
   const result = await client.execute(sql);
   return {
-    rows: result.rows.map(row => ({ ...row })),
+    rows: rowsOf(result),
     columns: result.columns,
     columnTypes: result.columnTypes ?? [],
     rowsAffected: result.rowsAffected,
@@ -75,7 +79,7 @@ export const rollbackImpl = async (tx) => {
 export const txQueryImpl = async (tx, sql, args) => {
   const result = await tx.execute({ sql, args });
   return {
-    rows: result.rows.map(row => ({ ...row })),
+    rows: rowsOf(result),
     columns: result.columns,
     columnTypes: result.columnTypes ?? [],
     rowsAffected: result.rowsAffected,
@@ -86,7 +90,7 @@ export const txQueryImpl = async (tx, sql, args) => {
 export const txQueryOneImpl = async (tx, sql, args) => {
   const result = await tx.execute({ sql, args });
   if (result.rows.length === 0) return null;
-  return { ...result.rows[0] };
+  return rowsOf(result)[0];
 };
 
 export const txExecuteImpl = async (tx, sql, args) => {
@@ -100,7 +104,7 @@ export const txClosedImpl = (tx) => tx.closed;
 export const txBatchImpl = async (tx, stmts) => {
   const results = await tx.batch(stmts.map(s => ({ sql: s.sql, args: s.args })));
   return results.map(r => ({
-    rows: r.rows.map(row => ({ ...row })),
+    rows: rowsOf(r),
     columns: r.columns,
     columnTypes: r.columnTypes ?? [],
     rowsAffected: r.rowsAffected,
@@ -116,7 +120,7 @@ export const txExecuteMultipleImpl = async (tx, sql) => {
 export const batchImpl = async (client, stmts, mode) => {
   const results = await client.batch(stmts.map(s => ({ sql: s.sql, args: s.args })), mode);
   return results.map(r => ({
-    rows: r.rows.map(row => ({ ...row })),
+    rows: rowsOf(r),
     columns: r.columns,
     columnTypes: r.columnTypes ?? [],
     rowsAffected: r.rowsAffected,
@@ -139,7 +143,7 @@ export const executeMultipleImpl = async (client, sql) => {
 export const migrateImpl = async (client, stmts) => {
   const results = await client.migrate(stmts.map(s => ({ sql: s.sql, args: s.args })));
   return results.map(r => ({
-    rows: r.rows.map(row => ({ ...row })),
+    rows: rowsOf(r),
     columns: r.columns,
     columnTypes: r.columnTypes ?? [],
     rowsAffected: r.rowsAffected,
